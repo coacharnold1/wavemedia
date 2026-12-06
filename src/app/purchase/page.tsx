@@ -113,6 +113,22 @@ export default function PurchasePage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left: Photo Browser */}
           <div className="lg:col-span-2">
+            {selectedPhotos.size > 0 && (
+              <div className="mb-6 p-4 bg-wave-gold/20 border-2 border-wave-gold rounded-lg sticky top-24">
+                <div className="flex justify-between items-center">
+                  <span className="font-semibold">
+                    {selectedPhotos.size} photo{selectedPhotos.size !== 1 ? 's' : ''} selected
+                  </span>
+                  <button
+                    onClick={handleAddToCart}
+                    className="bg-wave-gold text-wave-black px-6 py-2 rounded-lg font-bold hover:bg-yellow-500 transition"
+                  >
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            )}
+            
             <div className="mb-8">
               <h2 className="text-2xl font-bold mb-4">Select Package</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -186,7 +202,7 @@ export default function PurchasePage() {
           </div>
 
           {/* Right: Cart Summary */}
-          <div className="bg-wave-gold/10 border border-wave-gold rounded-lg p-6 h-fit">
+          <div className="bg-wave-gold/10 border border-wave-gold rounded-lg p-6 h-fit sticky top-24">
             <h2 className="text-2xl font-bold mb-6 text-wave-gold">Cart Summary</h2>
 
             {cart.length === 0 ? (

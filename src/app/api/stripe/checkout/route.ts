@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "");
-
 interface LineItem {
   photoSlug: string;
   photoTitle: string;
@@ -25,6 +23,8 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
+
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
     const body: CheckoutRequest = await request.json();
 

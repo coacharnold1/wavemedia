@@ -9,6 +9,7 @@ interface CartItem {
   photoTitle: string;
   price: number;
   quantity: number;
+  photos?: string[]; // Array of actual photo slugs
 }
 
 const PRICING = {
@@ -46,19 +47,18 @@ export default function PurchasePage() {
 
     const price = PRICING[selectedPackage];
     const selectedPhotoItems = photoItems.filter((item) => selectedPhotos.has(item.slug));
-
-    selectedPhotoItems.forEach((photo) => {
-      const existingItem = cart.find((item) => item.photoSlug === photo.slug);
-      if (existingItem) {
-        existingItem.quantity += 1;
-      } else {
-        cart.push({
-          photoSlug: photo.slug,
-          photoTitle: photo.title,
-          price: price,
-          quantity: 1,
-        });
-      }
+    const packageLabel = selectedPackage === "single" ? "Single Photo" : selectedPackage === "package5" ? "5 Photo Package" : "10 Photo Package";
+    
+    // Create a single cart item for this package with all selected photos
+    const photoSlugs = selectedPhotoItems.map((p) => p.slug);
+    const cartItemId = `${selectedPackage}-${Date.now()}`; // Unique ID for this cart item
+    
+    cart.push({
+      photoSlug: cartItemId, // Use as a unique identifier
+      photoTitle: `${packageLabel} (${selectedPhotoItems.length} photos)`,
+      price: price,
+      quantity: 1,
+      photos: photoSlugs, // Store the actual photo slugs
     });
 
     setCart([...cart]);

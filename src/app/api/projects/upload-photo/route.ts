@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
     // Upload to Supabase storage
     const { error: uploadError } = await supabase.storage
-      .from('project-photos')
+      .from('wavemedianj')
       .upload(fileName, buffer, {
         contentType: file.type,
         upsert: false,
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
 
     // Get public URL
     const { data: { publicUrl } } = supabase.storage
-      .from('project-photos')
+      .from('wavemedianj')
       .getPublicUrl(fileName);
 
     // Insert photo record into database

@@ -73,7 +73,7 @@ export async function DELETE(
 
     // Delete from storage
     const { error: storageError } = await supabase.storage
-      .from('project-photos')
+      .from('wavemedianj')
       .remove([storagePath]);
 
     if (storageError) {

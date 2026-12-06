@@ -17,6 +17,15 @@ interface CheckoutRequest {
 
 export async function POST(request: NextRequest) {
   try {
+    // Check if secret key is set
+    if (!process.env.STRIPE_SECRET_KEY) {
+      console.error("STRIPE_SECRET_KEY is not set in environment variables");
+      return NextResponse.json(
+        { error: "Stripe configuration error: missing secret key" },
+        { status: 500 }
+      );
+    }
+
     const body: CheckoutRequest = await request.json();
 
     if (!body.items || body.items.length === 0) {
@@ -25,6 +34,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    console.log("Processing checkout for items:", body.items);
 
     // Build Stripe line items
     const stripeLineItems = body.items.map((item) => ({
@@ -39,6 +50,8 @@ export async function POST(request: NextRequest) {
       quantity: item.quantity,
     }));
 
+    console.log("Creating Stripe session with line items:", stripeLineItems);
+
     // Create Stripe checkout session
     const session = await stripe.checkout.sessions.create({
       line_items: stripeLineItems,
@@ -51,11 +64,14 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    console.log("Stripe session created:", session.id);
+
     return NextResponse.json({ sessionId: session.id });
   } catch (error) {
     console.error("Checkout error:", error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
-      { error: "Failed to create checkout session" },
+      { error: `Failed to create checkout session: ${errorMessage}` },
       { status: 500 }
     );
   }

@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { photographyCategories, cinematographyCategories } from '@/lib/portfolio';
+import ProjectsTab from './projects-tab';
 
 type PortfolioType = 'video' | 'photo';
 
@@ -24,7 +25,9 @@ interface PortfolioItem {
 
 export default function AdminClient() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [activeTab, setActiveTab] = useState<'portfolio' | 'projects'>('portfolio');
   const [items, setItems] = useState<PortfolioItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -51,6 +54,7 @@ export default function AdminClient() {
 
       if (data.valid) {
         setIsAuthenticated(true);
+        setAdminPassword(passwordInput);
         setPasswordInput('');
       } else {
         showMessage('error', '❌ Incorrect password');
@@ -446,8 +450,42 @@ export default function AdminClient() {
           </div>
         )}
 
-        {/* Action Bar */}
-        <div className="bg-wave-charcoal rounded-lg p-6 mb-6 border border-wave-dark space-y-6">
+        {/* Tabs */}
+        <div className="mb-6 border-b border-wave-gold flex gap-4">
+          <button
+            onClick={() => {
+              setActiveTab('portfolio');
+              setMessage(null);
+            }}
+            className={`px-6 py-3 font-bold border-b-2 transition ${
+              activeTab === 'portfolio'
+                ? 'border-wave-gold text-wave-gold'
+                : 'border-transparent text-gray-400 hover:text-wave-gold'
+            }`}
+          >
+            📸 Portfolio
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('projects');
+              setMessage(null);
+            }}
+            className={`px-6 py-3 font-bold border-b-2 transition ${
+              activeTab === 'projects'
+                ? 'border-wave-gold text-wave-gold'
+                : 'border-transparent text-gray-400 hover:text-wave-gold'
+            }`}
+          >
+            🎁 Client Projects
+          </button>
+        </div>
+
+        {/* Tab Content */}
+        {activeTab === 'projects' ? (
+          <ProjectsTab adminPassword={adminPassword} />
+        ) : (
+          <div>
+            <div className="bg-wave-charcoal rounded-lg p-6 mb-6 border border-wave-dark space-y-6">
           {/* Step 1: Create Content */}
           <div>
             <h3 className="text-sm font-semibold text-wave-gold mb-3 uppercase tracking-wide">Step 1: Create Content</h3>
@@ -775,6 +813,8 @@ export default function AdminClient() {
             >
               {saving ? '💾 Saving...' : '💾 Save All Changes to portfolio.ts'}
             </button>
+          </div>
+        )}
           </div>
         )}
       </div>

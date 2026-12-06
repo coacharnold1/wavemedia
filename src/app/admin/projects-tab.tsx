@@ -14,6 +14,17 @@ interface ClientProject {
   photo_count?: number;
 }
 
+interface ProjectPhoto {
+  id: string;
+  project_id: string;
+  photo_url: string;
+  storage_path: string;
+  title?: string;
+  description?: string;
+  display_order: number;
+  uploaded_at: string;
+}
+
 interface ProjectsTabProps {
   adminPassword: string;
 }
@@ -24,6 +35,9 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
   const [managingPhotos, setManagingPhotos] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<ProjectPhoto[]>([]);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -296,7 +310,7 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
                 </button>
 
                 <button
-                  onClick={() => setManagingPhotos(project.id)}
+                  onClick={() => handleManagePhotos(project.id)}
                   className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition"
                 >
                   📸 Manage Photos
@@ -322,20 +336,72 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
         )}
       </div>
 
-      {/* Photo Management Modal - Placeholder */}
+      {/* Photo Management Modal */}
       {managingPhotos && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-          <div className="bg-wave-black border border-wave-gold rounded-lg p-8 max-w-2xl w-full max-h-96 overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold text-wave-gold">Manage Project Photos</h3>
+          <div className="bg-wave-black border border-wave-gold rounded-lg p-8 max-w-3xl w-full max-h-[80vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-wave-gold">📸 Manage Project Photos</h3>
               <button onClick={() => setManagingPhotos(null)} className="text-2xl text-gray-400 hover:text-white">
                 ✕
               </button>
             </div>
-            <p className="text-gray-400 mb-4">Photo management coming soon...</p>
+
+            {/* Upload Form */}
+            <div className="mb-8 p-4 bg-gray-900 rounded-lg border border-gray-700">
+              <h4 className="text-wave-gold font-bold mb-4">⬆️ Upload New Photo</h4>
+              <div className="space-y-4">
+                <input
+                  type="file"
+                  accept="image/*"
+                  id="photo-input"
+                  disabled={uploading}
+                  onChange={(e) => handlePhotoUpload(e, managingPhotos)}
+                  className="block w-full text-sm text-gray-400
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-lg file:border-0
+                    file:text-sm file:font-bold
+                    file:bg-wave-gold file:text-wave-black
+                    hover:file:bg-yellow-500 cursor-pointer"
+                />
+                {uploading && <p className="text-gray-400 text-sm">⏳ Uploading...</p>}
+              </div>
+            </div>
+
+            {/* Photos List */}
+            <div>
+              <h4 className="text-wave-gold font-bold mb-4">📋 Project Photos ({photos.length})</h4>
+              {photoLoading ? (
+                <p className="text-gray-400">Loading photos...</p>
+              ) : photos.length === 0 ? (
+                <p className="text-gray-400">No photos yet. Upload one above!</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                  {photos.map((photo) => (
+                    <div key={photo.id} className="relative group">
+                      <img
+                        src={photo.photo_url}
+                        alt={photo.title || 'Project photo'}
+                        className="w-full h-40 object-cover rounded-lg border border-gray-700"
+                      />
+                      <button
+                        onClick={() => handleDeletePhoto(photo.id, photo.storage_path, managingPhotos)}
+                        className="absolute top-2 right-2 bg-red-600 text-white rounded-lg p-2 opacity-0 group-hover:opacity-100 transition"
+                      >
+                        🗑
+                      </button>
+                      {photo.title && (
+                        <p className="text-xs text-gray-400 mt-1 truncate">{photo.title}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               onClick={() => setManagingPhotos(null)}
-              className="bg-wave-gold text-wave-black px-4 py-2 rounded-lg font-bold"
+              className="mt-6 bg-wave-gold text-wave-black px-6 py-2 rounded-lg font-bold hover:bg-yellow-500 transition w-full"
             >
               Close
             </button>
@@ -344,4 +410,84 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
       )}
     </div>
   );
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>, projectId: string) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('projectId', projectId);
+      formData.append('adminPassword', adminPassword);
+
+      const response = await fetch('/api/projects/upload-photo', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        showMessage('success', '✅ Photo uploaded successfully!');
+        await loadProjectPhotos(projectId);
+        const input = document.getElementById('photo-input') as HTMLInputElement;
+        if (input) input.value = '';
+      } else {
+        showMessage('error', `❌ ${data.error || 'Upload failed'}`);
+      }
+    } catch (error) {
+      showMessage('error', '❌ Error uploading photo');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function loadProjectPhotos(projectId: string) {
+    setPhotoLoading(true);
+    try {
+      const response = await fetch(`/api/projects/photos/${projectId}`);
+      const data = await response.json();
+      setPhotos(data.photos || []);
+    } catch (error) {
+      console.error('Error loading photos:', error);
+      setPhotos([]);
+    } finally {
+      setPhotoLoading(false);
+    }
+  }
+
+  async function handleDeletePhoto(photoId: string, storagePath: string, projectId: string) {
+    if (!confirm('Delete this photo? This cannot be undone.')) return;
+
+    try {
+      const response = await fetch(`/api/projects/photos/${projectId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          photoId,
+          storagePath,
+          adminPassword,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        showMessage('success', '✅ Photo deleted successfully!');
+        await loadProjectPhotos(projectId);
+      } else {
+        showMessage('error', `❌ ${data.error || 'Delete failed'}`);
+      }
+    } catch (error) {
+      showMessage('error', '❌ Error deleting photo');
+    }
+  }
+
+  // Update handleManagePhotos to load photos
+  const handleManagePhotos = async (projectId: string) => {
+    setManagingPhotos(projectId);
+    await loadProjectPhotos(projectId);
+  };
 }

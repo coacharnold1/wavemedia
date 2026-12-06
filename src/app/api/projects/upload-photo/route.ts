@@ -1,0 +1,113 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+
+export async function POST(request: NextRequest) {
+  try {
+    const formData = await request.formData();
+    const file = formData.get('file') as File;
+    const projectId = formData.get('projectId') as string;
+    const adminPassword = formData.get('adminPassword') as string;
+
+    if (!file || !projectId || !adminPassword) {
+      return NextResponse.json(
+        { error: 'Missing required fields: file, projectId, adminPassword' },
+        { status: 400 }
+      );
+    }
+
+    // Verify admin password
+    if (adminPassword !== process.env.ADMIN_PASSWORD) {
+      return NextResponse.json(
+        { error: 'Invalid admin password' },
+        { status: 401 }
+      );
+    }
+
+    // Initialize Supabase client
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+    // Validate file is an image
+    if (!file.type.startsWith('image/')) {
+      return NextResponse.json(
+        { error: 'File must be an image' },
+        { status: 400 }
+      );
+    }
+
+    // Validate file size (max 10MB)
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      return NextResponse.json(
+        { error: 'File size must be less than 10MB' },
+        { status: 400 }
+      );
+    }
+
+    // Generate unique filename
+    const timestamp = Date.now();
+    const random = Math.random().toString(36).substring(2, 8);
+    const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const fileName = `${projectId}/${timestamp}-${random}.${extension}`;
+
+    // Convert file to buffer
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    // Upload to Supabase storage
+    const { error: uploadError } = await supabase.storage
+      .from('project-photos')
+      .upload(fileName, buffer, {
+        contentType: file.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('Supabase upload error:', uploadError);
+      return NextResponse.json(
+        { error: `Upload failed: ${uploadError.message}` },
+        { status: 500 }
+      );
+    }
+
+    // Get public URL
+    const { data: { publicUrl } } = supabase.storage
+      .from('project-photos')
+      .getPublicUrl(fileName);
+
+    // Insert photo record into database
+    const { data: photoData, error: dbError } = await supabase
+      .from('project_photos')
+      .insert({
+        project_id: projectId,
+        photo_url: publicUrl,
+        storage_path: fileName,
+        title: file.name.split('.')[0],
+        display_order: 0,
+      })
+      .select()
+      .single();
+
+    if (dbError) {
+      console.error('Database insert error:', dbError);
+      return NextResponse.json(
+        { error: `Failed to save photo metadata: ${dbError.message}` },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      photo: photoData,
+      publicUrl,
+    });
+  } catch (error) {
+    console.error('Photo upload error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    return NextResponse.json(
+      { error: `Upload failed: ${errorMessage}` },
+      { status: 500 }
+    );
+  }
+}

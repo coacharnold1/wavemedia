@@ -11,7 +11,7 @@ export async function addWatermarkToImage(
   imageBuffer: Buffer,
   options: WatermarkOptions
 ): Promise<Buffer> {
-  const { text, opacity, fontSize, quality } = options;
+  const { text, opacity, quality } = options;
 
   try {
     // Get image metadata
@@ -19,18 +19,11 @@ export async function addWatermarkToImage(
     const width = metadata.width || 1200;
     const height = metadata.height || 800;
 
-    console.log('Watermarking image:', { width, height, text, opacity, fontSize });
+    console.log('Watermarking image:', { width, height, text });
 
-    // Create a large SVG that we'll render to PNG
-    // The key is to create it at a known size and render it properly
-    const svgWidth = width;
-    const svgHeight = height;
-    
-    // Scale font size relative to image
-    const scaledFontSize = Math.max(
-      fontSize,
-      Math.round(Math.min(width, height) * 0.1)
-    );
+    // Create SVG watermark with improved rendering
+    const svgWidth = Math.max(width, 100);
+    const svgHeight = Math.max(height, 100);
 
     // Escape text for SVG
     const escapedText = text
@@ -40,65 +33,67 @@ export async function addWatermarkToImage(
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&apos;');
 
-    // Create SVG with watermark - use proper formatting
-    const svg = `<svg width="${svgWidth}" height="${svgHeight}" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <style>
-          .watermark { 
-            font-family: 'Arial', sans-serif; 
-            font-weight: bold;
-            font-size: ${scaledFontSize}px;
-            fill: white;
-            opacity: ${opacity / 100};
-            text-anchor: middle;
-            dominant-baseline: middle;
-          }
-        </style>
-      </defs>
-      <g transform="translate(${svgWidth / 2},${svgHeight / 2}) rotate(-45)">
-        <text class="watermark" x="0" y="0">${escapedText}</text>
-      </g>
-    </svg>`;
+    // Create SVG - use standard fonts without custom sizing
+    const fontSize = 60;
+    const svg = `
+      <svg width="${svgWidth}" height="${svgHeight}" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="0" stdDeviation="2" flood-opacity="0.5"/>
+          </filter>
+        </defs>
+        <g transform="translate(${svgWidth/2}, ${svgHeight/2}) rotate(-45)">
+          <text 
+            x="0" 
+            y="0" 
+            font-family="Arial, sans-serif" 
+            font-size="${fontSize}" 
+            font-weight="bold"
+            fill="white" 
+            opacity="${Math.min(opacity / 100, 0.8)}"
+            text-anchor="middle" 
+            dominant-baseline="middle"
+            filter="url(#shadow)"
+          >${escapedText}</text>
+        </g>
+      </svg>
+    `;
 
-    console.log('SVG created, length:', svg.length);
+    console.log('Creating watermark overlay from SVG');
 
-    // Render SVG to PNG buffer with proper dimensions
-    const watermarkOverlay = await sharp(Buffer.from(svg), {
-      density: 72,
-      unlimited: true,
+    // Render SVG to buffer
+    const svgBuffer = Buffer.from(svg);
+    
+    // Create PNG overlay from SVG
+    const watermarkPng = await sharp(svgBuffer, {
+      density: 150,
     })
-      .resize(svgWidth, svgHeight, {
-        fit: 'contain',
-        background: { r: 0, g: 0, b: 0, alpha: 0 },
-      })
       .png()
       .toBuffer();
 
-    console.log('Watermark PNG created, size:', watermarkOverlay.length);
+    console.log('Watermark PNG created, compositing now');
 
-    // Apply watermark by compositing over the original image
-    const watermarked = await sharp(imageBuffer)
-      .resize(svgWidth, svgHeight, {
+    // Resize original and composite
+    const result = await sharp(imageBuffer)
+      .resize(width, height, {
         fit: 'inside',
         withoutEnlargement: true,
       })
       .composite([
         {
-          input: watermarkOverlay,
+          input: watermarkPng,
           blend: 'over',
         },
       ])
       .jpeg({ quality, progressive: true })
       .toBuffer();
 
-    console.log('Final watermarked image, size:', watermarked.length);
-    return watermarked;
+    console.log('Watermarked image complete');
+    return result;
   } catch (error) {
-    console.error('Watermark error:', {
+    console.error('Watermark processing failed:', {
       error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
     });
-    // Return original on error
     return imageBuffer;
   }
 }
@@ -106,8 +101,8 @@ export async function addWatermarkToImage(
 export function getWatermarkOptions(): WatermarkOptions {
   return {
     text: process.env.WATERMARK_TEXT || 'WAVE Media - © 2026',
-    opacity: parseInt(process.env.WATERMARK_OPACITY || '65'),
-    fontSize: parseInt(process.env.WATERMARK_FONT_SIZE || '48'),
+    opacity: parseInt(process.env.WATERMARK_OPACITY || '50'),
+    fontSize: parseInt(process.env.WATERMARK_FONT_SIZE || '60'),
     quality: parseInt(process.env.WATERMARKED_QUALITY || '65'),
   };
 }

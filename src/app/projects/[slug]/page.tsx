@@ -8,6 +8,7 @@ import { useParams } from 'next/navigation';
 interface ProjectPhoto {
   id: string;
   photo_url: string;
+  watermarked_url?: string;
   title?: string;
   description?: string;
 }
@@ -56,6 +57,10 @@ export default function ProjectGalleryPage() {
       setPhotos(data.photos);
       setIsUnlocked(true);
       setPasswordInput('');
+      
+      // Store photos in session storage for purchase page
+      sessionStorage.setItem(`project-photos-${slug}`, JSON.stringify(data.photos));
+      sessionStorage.setItem(`project-password-${slug}`, passwordInput);
     } catch (err) {
       setError('Failed to unlock gallery');
     } finally {
@@ -141,7 +146,7 @@ export default function ProjectGalleryPage() {
                     className="cursor-pointer relative overflow-hidden rounded-lg group"
                   >
                     <Image
-                      src={photo.photo_url}
+                      src={photo.watermarked_url || photo.photo_url}
                       alt={photo.title || 'Photo'}
                       width={400}
                       height={300}
@@ -182,7 +187,7 @@ export default function ProjectGalleryPage() {
         >
           <div className="relative max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
             <Image
-              src={selectedPhoto.photo_url}
+              src={selectedPhoto.watermarked_url || selectedPhoto.photo_url}
               alt={selectedPhoto.title || 'Photo'}
               width={1200}
               height={800}

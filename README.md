@@ -9,45 +9,43 @@ Premium cinematography, photography, and creative production platform built with
 
 ## 🚀 Quick Links
 
-- **Production Site**: https://wavemedia-six.vercel.app/
-- **Admin Portal**: https://wavemedia-six.vercel.app/admin (password: `waveadmin2024`)
+- **Production Site**: https://www.wavemedianj.com
+- **Admin Portal**: https://www.wavemedianj.com/admin
 - **GitHub Repo**: https://github.com/coacharnold1/wavemedia
 - **Local Dev**: http://localhost:3000 (run `npm run dev`)
+- **📋 Project Status**: See [PROJECT_STATUS.md](PROJECT_STATUS.md) for detailed implementation guide
 
 ---
 
-## What's New (November 15, 2026)
+## What's New (December 7, 2026)
 
-✅ **Admin Photo Manager**
-- 42 photography images ready to organize
-- Password-protected admin portal at `/admin`
-- Real-time metadata editor (title, description, date, category)
-- Photo categorization system (Sports, Events, Corporate, Portraits, Lifestyle)
-- Featured photo toggle for homepage display
-- Portfolio code generation and export
+✅ **Photo Watermarking System**
+- Original high-res photos protected in separate storage
+- Low-res watermarked copies displayed on website
+- Watermark text, opacity, and quality all configurable
+- Automatic processing on photo upload
 
-✅ **Production Deployment**
-- Site live on Vercel (wavemedia-six.vercel.app)
-- Auto-deploys from GitHub main branch
-- Environment variables configured
-- SSL/HTTPS enabled
+✅ **Client Gallery & Purchase System**
+- Password-protected project galleries
+- Photo lightbox viewer
+- Stripe payment integration for photo purchases
+- Photo download system (pending completion)
+- Session-based cart system
 
-✅ **Complete Content**
-- Services page with comprehensive descriptions
-- About page with team bios (Lorenzo & Tim)
-- Photography and Cinematography portfolio pages
-- Contact and inquiry forms ready to use
+✅ **Admin Dashboard Improvements**
+- Photo upload with automatic watermark generation
+- Photo delete with auto photo-count updates
+- Project creation and management
+- Real-time gallery updates
 
-```
-wavemedia/
-├── public/
-│   ├── portfolio/       # 42 photography images (JPG)
-│   ├── brand/           # Brand assets and logos
-│   └── ...
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx           # Root layout
-│   │   ├── page.tsx             # Homepage
+---
+
+## Project Documentation
+
+📖 **For detailed information, see:**
+- [PROJECT_STATUS.md](PROJECT_STATUS.md) ⭐ **START HERE** - Complete implementation guide
+- [TOMORROW_NOTES.md](TOMORROW_NOTES.md) - Current action items and blockers
+- [SESSION_SUMMARY.md](SESSION_SUMMARY.md) - Initial project setup notes
 │   │   ├── about/page.tsx       # About page
 │   │   ├── services/page.tsx    # Services page
 │   │   ├── photography/page.tsx # Photo portfolio

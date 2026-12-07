@@ -1,9 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+
+interface ProjectPhoto {
+  id: string;
+  photo_url: string;
+  watermarked_url?: string;
+  title?: string;
+  description?: string;
+}
 
 interface CartItem {
   photoId: string;
@@ -27,11 +35,59 @@ export default function ProjectPurchasePage() {
   const [selectedPackage, setSelectedPackage] = useState<'single' | 'package5' | 'package10'>('single');
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
-  // Photos will be passed from the gallery page via session storage or props
-  const [photos] = useState<any[]>([]);
-  const [pageLoading] = useState(false);
-  // Page loading placeholder for future implementation
-  const [error] = useState('');
+  const [photos, setPhotos] = useState<ProjectPhoto[]>([]);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [isUnlocked, setIsUnlocked] = useState(false);
+
+  useEffect(() => {
+    // Check if photos were passed via session storage from the gallery page
+    const storedPhotos = sessionStorage.getItem(`project-photos-${slug}`);
+    const storedPassword = sessionStorage.getItem(`project-password-${slug}`);
+    
+    if (storedPhotos && storedPassword) {
+      setPhotos(JSON.parse(storedPhotos));
+      setPasswordInput(storedPassword);
+      setIsUnlocked(true);
+      setPageLoading(false);
+    } else {
+      // Need password to access photos
+      setPageLoading(false);
+    }
+  }, [slug]);
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch('/api/projects/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, password: passwordInput }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || 'Invalid password');
+        return;
+      }
+
+      setPhotos(data.photos);
+      setIsUnlocked(true);
+      
+      // Store in session storage for easy navigation between gallery and purchase
+      sessionStorage.setItem(`project-photos-${slug}`, JSON.stringify(data.photos));
+      sessionStorage.setItem(`project-password-${slug}`, passwordInput);
+    } catch (err) {
+      setError('Failed to unlock gallery');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Load photos when component mounts
   // Note: In a full implementation, you'd verify password first or get photos from props
@@ -127,6 +183,53 @@ export default function ProjectPurchasePage() {
   const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const maxSelectablePhotos = selectedPackage === 'single' ? 1 : selectedPackage === 'package5' ? 5 : 10;
 
+  if (!isUnlocked) {
+    return (
+      <main className="min-h-screen bg-wave-black text-white flex items-center justify-center py-16">
+        <div className="max-w-md w-full px-4">
+          <div className="bg-wave-gold/10 border border-wave-gold rounded-lg p-8">
+            <h1 className="text-3xl font-bold mb-2 text-wave-gold">Download Photos</h1>
+            <p className="text-gray-400 mb-6">Enter the gallery password to purchase photos</p>
+
+            <form onSubmit={handleUnlock} className="space-y-4">
+              <div>
+                <input
+                  type="password"
+                  placeholder="Enter password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full px-4 py-2 bg-wave-black border border-gray-600 rounded-lg text-white focus:border-wave-gold outline-none transition"
+                  disabled={loading}
+                />
+              </div>
+
+              {error && (
+                <div className="p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-200 text-sm">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading || !passwordInput}
+                className="w-full bg-wave-gold text-wave-black px-6 py-2 rounded-lg font-bold hover:bg-yellow-500 disabled:bg-gray-600 disabled:cursor-not-allowed transition"
+              >
+                {loading ? 'Unlocking...' : 'Unlock Photos'}
+              </button>
+
+              <Link
+                href={`/projects/${slug}`}
+                className="block text-center text-wave-gold hover:text-wave-gold-light text-sm mt-4"
+              >
+                Back to Gallery
+              </Link>
+            </form>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-wave-black text-white py-16">
       <div className="max-w-6xl mx-auto px-4">
@@ -210,7 +313,7 @@ export default function ProjectPurchasePage() {
                       }`}
                     >
                       <Image
-                        src={photo.photo_url}
+                        src={photo.watermarked_url || photo.photo_url}
                         alt={photo.title || 'Photo'}
                         width={400}
                         height={300}

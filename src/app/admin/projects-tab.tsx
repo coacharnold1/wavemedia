@@ -35,6 +35,8 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
   const [managingPhotos, setManagingPhotos] = useState<string | null>(null);
+  const [resettingPassword, setResettingPassword] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
   const [photos, setPhotos] = useState<ProjectPhoto[]>([]);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -117,16 +119,34 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
     }
   };
 
-  const handleDeleteProject = async () => {
+  const handleDeleteProject = async (projectId: string) => {
     if (!confirm('Are you sure you want to delete this project? This cannot be undone.')) {
       return;
     }
 
     setLoading(true);
     try {
-      // Note: Delete endpoint not yet implemented - placeholder
-      showMessage('error', '❌ Delete functionality coming soon');
-      return;
+      const response = await fetch('/api/projects/delete', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          projectId,
+          adminPassword,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        showMessage('success', '✅ Project deleted successfully!');
+        loadProjects();
+      } else {
+        showMessage('error', `❌ ${data.error || 'Failed to delete project'}`);
+      }
+    } catch (error) {
+      showMessage('error', '❌ Error deleting project');
     } finally {
       setLoading(false);
     }
@@ -136,6 +156,118 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
     const link = `${window.location.origin}/projects/${slug}`;
     navigator.clipboard.writeText(link);
     showMessage('success', '✅ Link copied to clipboard!');
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>, projectId: string) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('projectId', projectId);
+      formData.append('adminPassword', adminPassword);
+
+      const response = await fetch('/api/projects/upload-photo', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        showMessage('success', '✅ Photo uploaded successfully!');
+        await loadProjectPhotos(projectId);
+        await loadProjects();
+        const input = document.getElementById('photo-input') as HTMLInputElement;
+        if (input) input.value = '';
+      } else {
+        showMessage('error', `❌ ${data.error || 'Upload failed'}`);
+      }
+    } catch (error) {
+      showMessage('error', '❌ Error uploading photo');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const loadProjectPhotos = async (projectId: string) => {
+    setPhotoLoading(true);
+    try {
+      const response = await fetch(`/api/projects/photos/${projectId}`);
+      const data = await response.json();
+      setPhotos(data.photos || []);
+    } catch (error) {
+      console.error('Error loading photos:', error);
+      setPhotos([]);
+    } finally {
+      setPhotoLoading(false);
+    }
+  };
+
+  const handleDeletePhoto = async (photoId: string, storagePath: string, projectId: string) => {
+    if (!confirm('Delete this photo? This cannot be undone.')) return;
+
+    try {
+      const response = await fetch(`/api/projects/photos/${projectId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          photoId,
+          storagePath,
+          adminPassword,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        showMessage('success', '✅ Photo deleted successfully!');
+        await loadProjectPhotos(projectId);
+        await loadProjects();
+      } else {
+        showMessage('error', `❌ ${data.error || 'Delete failed'}`);
+      }
+    } catch (error) {
+      showMessage('error', '❌ Error deleting photo');
+    }
+  };
+
+  const handleManagePhotos = async (projectId: string) => {
+    setManagingPhotos(projectId);
+    await loadProjectPhotos(projectId);
+  };
+
+  const handleResetPassword = async (projectId: string) => {
+    if (!newPassword || newPassword.length < 2) {
+      showMessage('error', '❌ Password must be at least 2 characters');
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/projects/update-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId,
+          newPassword,
+          adminPassword,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        showMessage('success', `✅ Password reset to: ${newPassword}`);
+        setResettingPassword(null);
+        setNewPassword('');
+      } else {
+        showMessage('error', `❌ ${data.error || 'Failed to reset password'}`);
+      }
+    } catch (error) {
+      showMessage('error', '❌ Error resetting password');
+    }
   };
 
   if (loading && projects.length === 0) {
@@ -316,6 +448,13 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
                   📸 Manage Photos
                 </button>
 
+                <button
+                  onClick={() => setResettingPassword(project.id)}
+                  className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-purple-700 transition"
+                >
+                  🔑 Reset Password
+                </button>
+
                 {/* Edit button disabled until feature is implemented */}
                 {/* <button
                   onClick={() => setEditingProject(project)}
@@ -325,7 +464,7 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
                 </button> */}
 
                 <button
-                  onClick={() => handleDeleteProject()}
+                  onClick={() => handleDeleteProject(project.id)}
                   className="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-red-700 transition"
                 >
                   🗑 Delete
@@ -408,86 +547,53 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
           </div>
         </div>
       )}
+
+      {/* Password Reset Modal */}
+      {resettingPassword && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+          <div className="bg-wave-black border border-wave-gold rounded-lg p-8 max-w-md w-full">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-wave-gold">Reset Project Password</h2>
+              <button onClick={() => setResettingPassword(null)} className="text-2xl text-gray-400 hover:text-white">
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <p className="text-gray-300 text-sm">
+                Enter a new password for clients to access this project gallery.
+              </p>
+
+              <div>
+                <label className="block text-sm font-semibold text-wave-gold mb-2">New Password</label>
+                <input
+                  type="text"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password (min 2 characters)"
+                  className="w-full px-4 py-2 bg-wave-black border border-gray-600 rounded-lg text-white focus:border-wave-gold outline-none transition"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-4">
+                <button
+                  onClick={() => handleResetPassword(resettingPassword)}
+                  className="flex-1 bg-wave-gold text-wave-black px-6 py-2 rounded-lg font-bold hover:bg-yellow-500 transition"
+                >
+                  Confirm Reset
+                </button>
+                <button
+                  onClick={() => setResettingPassword(null)}
+                  className="flex-1 bg-gray-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-gray-700 transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>, projectId: string) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('projectId', projectId);
-      formData.append('adminPassword', adminPassword);
-
-      const response = await fetch('/api/projects/upload-photo', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        showMessage('success', '✅ Photo uploaded successfully!');
-        await loadProjectPhotos(projectId);
-        const input = document.getElementById('photo-input') as HTMLInputElement;
-        if (input) input.value = '';
-      } else {
-        showMessage('error', `❌ ${data.error || 'Upload failed'}`);
-      }
-    } catch (error) {
-      showMessage('error', '❌ Error uploading photo');
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function loadProjectPhotos(projectId: string) {
-    setPhotoLoading(true);
-    try {
-      const response = await fetch(`/api/projects/photos/${projectId}`);
-      const data = await response.json();
-      setPhotos(data.photos || []);
-    } catch (error) {
-      console.error('Error loading photos:', error);
-      setPhotos([]);
-    } finally {
-      setPhotoLoading(false);
-    }
-  }
-
-  async function handleDeletePhoto(photoId: string, storagePath: string, projectId: string) {
-    if (!confirm('Delete this photo? This cannot be undone.')) return;
-
-    try {
-      const response = await fetch(`/api/projects/photos/${projectId}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          photoId,
-          storagePath,
-          adminPassword,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        showMessage('success', '✅ Photo deleted successfully!');
-        await loadProjectPhotos(projectId);
-      } else {
-        showMessage('error', `❌ ${data.error || 'Delete failed'}`);
-      }
-    } catch (error) {
-      showMessage('error', '❌ Error deleting photo');
-    }
-  }
-
-  // Update handleManagePhotos to load photos
-  const handleManagePhotos = async (projectId: string) => {
-    setManagingPhotos(projectId);
-    await loadProjectPhotos(projectId);
-  };
 }

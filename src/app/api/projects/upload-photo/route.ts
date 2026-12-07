@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { addWatermarkToImage, getWatermarkOptions } from '@/lib/watermark';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+const supabaseUrl = process.env.SUPABASE_URL || '';
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,8 +27,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Initialize Supabase client
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    // Initialize Supabase client with service role for upload permissions
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Validate file is an image
     if (!file.type.startsWith('image/')) {
@@ -37,11 +38,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate file size (max 10MB)
-    const maxSize = 10 * 1024 * 1024;
+    // Validate file size (max 50MB for original)
+    const maxSize = 50 * 1024 * 1024;
     if (file.size > maxSize) {
       return NextResponse.json(
-        { error: 'File size must be less than 10MB' },
+        { error: 'File size must be less than 50MB' },
         { status: 400 }
       );
     }
@@ -50,39 +51,72 @@ export async function POST(request: NextRequest) {
     const timestamp = Date.now();
     const random = Math.random().toString(36).substring(2, 8);
     const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `${projectId}/${timestamp}-${random}.${extension}`;
+    const fileName = `${timestamp}-${random}.${extension}`;
 
     // Convert file to buffer
     const buffer = Buffer.from(await file.arrayBuffer());
 
-    // Upload to Supabase storage
+    // Upload original to storage
+    const originalPath = `original/${projectId}/${fileName}`;
     const { error: uploadError } = await supabase.storage
       .from('wavemedianj')
-      .upload(fileName, buffer, {
+      .upload(originalPath, buffer, {
         contentType: file.type,
         upsert: false,
       });
 
     if (uploadError) {
-      console.error('Supabase upload error:', uploadError);
+      console.error('Supabase original upload error:', uploadError);
       return NextResponse.json(
         { error: `Upload failed: ${uploadError.message}` },
         { status: 500 }
       );
     }
 
-    // Get public URL
-    const { data: { publicUrl } } = supabase.storage
+    // Get public URL for original
+    const { data: originalPublicData } = supabase.storage
       .from('wavemedianj')
-      .getPublicUrl(fileName);
+      .getPublicUrl(originalPath);
+
+    // Create watermarked low-res version
+    let watermarkedUrl = '';
+    let watermarkedPath = '';
+    
+    try {
+      const watermarkOptions = getWatermarkOptions();
+      const watermarkedBuffer = await addWatermarkToImage(buffer, watermarkOptions);
+
+      watermarkedPath = `watermarked/${projectId}/${fileName}`;
+      const { error: watermarkUploadError } = await supabase.storage
+        .from('wavemedianj')
+        .upload(watermarkedPath, watermarkedBuffer, {
+          contentType: 'image/jpeg',
+          upsert: false,
+        });
+
+      if (watermarkUploadError) {
+        console.error('Watermark upload error:', watermarkUploadError);
+        // Don't fail - we can still use original as fallback
+      } else {
+        const { data: watermarkedPublicData } = supabase.storage
+          .from('wavemedianj')
+          .getPublicUrl(watermarkedPath);
+        watermarkedUrl = watermarkedPublicData.publicUrl;
+      }
+    } catch (watermarkError) {
+      console.error('Watermark processing error:', watermarkError);
+      // Don't fail - use original as fallback
+    }
 
     // Insert photo record into database
     const { data: photoData, error: dbError } = await supabase
       .from('project_photos')
       .insert({
         project_id: projectId,
-        photo_url: publicUrl,
-        storage_path: fileName,
+        photo_url: originalPublicData.publicUrl,
+        storage_path: originalPath,
+        watermarked_url: watermarkedUrl || originalPublicData.publicUrl,
+        watermarked_path: watermarkedPath,
         title: file.name.split('.')[0],
         display_order: 0,
       })
@@ -100,7 +134,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       photo: photoData,
-      publicUrl,
+      originalUrl: originalPublicData.publicUrl,
+      watermarkedUrl: watermarkedUrl || originalPublicData.publicUrl,
     });
   } catch (error) {
     console.error('Photo upload error:', error);

@@ -121,6 +121,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Insert photo record into database
+    console.log('Inserting photo record:', {
+      watermarked_url: watermarkedUrl || 'EMPTY - USING FALLBACK',
+      watermarked_path: watermarkedPath,
+      has_watermark: !!watermarkedUrl,
+    });
+
     const { data: photoData, error: dbError } = await supabase
       .from('project_photos')
       .insert({
@@ -142,6 +148,8 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
+
+    console.log('Photo inserted successfully, ID:', photoData.id);
 
     return NextResponse.json({
       success: true,

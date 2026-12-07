@@ -52,7 +52,7 @@ export async function DELETE(
 ) {
   try {
     const { projectId } = await params;
-    const { photoId, adminPassword, storagePath } = await request.json();
+    const { photoId, adminPassword, storagePath, watermarkedPath } = await request.json();
 
     if (!photoId || !adminPassword || !storagePath) {
       return NextResponse.json(
@@ -69,12 +69,22 @@ export async function DELETE(
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const supabase = createClient(
+      process.env.SUPABASE_URL || '',
+      process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+    );
 
-    // Delete from storage
+    // Delete both original and watermarked files from storage
+    const pathsToDelete = [storagePath];
+    if (watermarkedPath) {
+      pathsToDelete.push(watermarkedPath);
+    }
+
+    console.log('Deleting storage files:', pathsToDelete);
+
     const { error: storageError } = await supabase.storage
       .from('wavemedianj')
-      .remove([storagePath]);
+      .remove(pathsToDelete);
 
     if (storageError) {
       console.error('Storage deletion error:', storageError);

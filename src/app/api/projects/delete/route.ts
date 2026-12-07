@@ -48,7 +48,7 @@ export async function DELETE(request: NextRequest) {
     // Get all photos for this project first
     const { data: photos, error: photoFetchError } = await supabase
       .from('project_photos')
-      .select('storage_path')
+      .select('storage_path, watermarked_path')
       .eq('project_id', projectId);
 
     if (photoFetchError) {
@@ -58,14 +58,22 @@ export async function DELETE(request: NextRequest) {
 
     // Delete all photos from storage
     if (photos && photos.length > 0) {
-      const storagePaths = photos.map((p) => p.storage_path);
-      const { error: storageError } = await supabase.storage
-        .from('wavemedianj')
-        .remove(storagePaths);
+      const storagePaths: string[] = [];
+      photos.forEach((p) => {
+        if (p.storage_path) storagePaths.push(p.storage_path);
+        if (p.watermarked_path) storagePaths.push(p.watermarked_path);
+      });
 
-      if (storageError) {
-        console.error('Error deleting photos from storage:', storageError);
-        // Continue anyway - try to delete from DB
+      if (storagePaths.length > 0) {
+        console.log('Deleting storage paths:', storagePaths);
+        const { error: storageError } = await supabase.storage
+          .from('wavemedianj')
+          .remove(storagePaths);
+
+        if (storageError) {
+          console.error('Error deleting photos from storage:', storageError);
+          // Continue anyway - try to delete from DB
+        }
       }
     }
 

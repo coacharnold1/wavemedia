@@ -19,6 +19,7 @@ interface ProjectPhoto {
   project_id: string;
   photo_url: string;
   storage_path: string;
+  watermarked_path?: string;
   title?: string;
   description?: string;
   display_order: number;
@@ -175,6 +176,10 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
       });
 
       const data = await response.json();
+      
+      console.log('Upload response:', data);
+      console.log('watermarkedUrl:', data.watermarkedUrl);
+      console.log('originalUrl:', data.originalUrl);
 
       if (data.success) {
         showMessage('success', '✅ Photo uploaded successfully!');
@@ -206,7 +211,7 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
     }
   };
 
-  const handleDeletePhoto = async (photoId: string, storagePath: string, projectId: string) => {
+  const handleDeletePhoto = async (photoId: string, storagePath: string, projectId: string, watermarkedPath?: string) => {
     if (!confirm('Delete this photo? This cannot be undone.')) return;
 
     try {
@@ -216,6 +221,7 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
         body: JSON.stringify({
           photoId,
           storagePath,
+          watermarkedPath,
           adminPassword,
         }),
       });
@@ -524,7 +530,7 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
                         className="w-full h-40 object-cover rounded-lg border border-gray-700"
                       />
                       <button
-                        onClick={() => handleDeletePhoto(photo.id, photo.storage_path, managingPhotos)}
+                        onClick={() => handleDeletePhoto(photo.id, photo.storage_path, managingPhotos, photo.watermarked_path)}
                         className="absolute top-2 right-2 bg-red-600 text-white rounded-lg p-2 opacity-0 group-hover:opacity-100 transition"
                       >
                         🗑

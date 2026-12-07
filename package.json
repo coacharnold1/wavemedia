@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "validate:content": "node scripts/validate-content.mjs",
-    "format": "prettier --write \"src/**/*.{ts,tsx,md}\""
+    "format": "prettier --write \"src/**/*.{ts,tsx,md}\"",
+    "cleanup-storage": "tsx scripts/cleanup-supabase-storage.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",

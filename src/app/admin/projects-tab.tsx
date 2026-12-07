@@ -41,6 +41,7 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
   const [photos, setPhotos] = useState<ProjectPhoto[]>([]);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -160,40 +161,46 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>, projectId: string) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
+    const fileArray = Array.from(files);
     setUploading(true);
+    setUploadProgress({ current: 0, total: fileArray.length });
+
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('projectId', projectId);
-      formData.append('adminPassword', adminPassword);
+      for (let i = 0; i < fileArray.length; i++) {
+        const file = fileArray[i];
+        
+        const formData = new FormData();
+        formData.append('file', file as Blob);
+        formData.append('projectId', projectId);
+        formData.append('adminPassword', adminPassword);
 
-      const response = await fetch('/api/projects/upload-photo', {
-        method: 'POST',
-        body: formData,
-      });
+        const response = await fetch('/api/projects/upload-photo', {
+          method: 'POST',
+          body: formData,
+        });
 
-      const data = await response.json();
-      
-      console.log('Upload response:', data);
-      console.log('watermarkedUrl:', data.watermarkedUrl);
-      console.log('originalUrl:', data.originalUrl);
+        const data = await response.json();
 
-      if (data.success) {
-        showMessage('success', '✅ Photo uploaded successfully!');
-        await loadProjectPhotos(projectId);
-        await loadProjects();
-        const input = document.getElementById('photo-input') as HTMLInputElement;
-        if (input) input.value = '';
-      } else {
-        showMessage('error', `❌ ${data.error || 'Upload failed'}`);
+        if (!data.success) {
+          showMessage('error', `❌ Failed to upload ${file?.name || 'file'}: ${data.error || 'Upload failed'}`);
+        }
+
+        setUploadProgress({ current: i + 1, total: fileArray.length });
       }
+
+      showMessage('success', `✅ Uploaded ${fileArray.length} photo${fileArray.length !== 1 ? 's' : ''}!`);
+      await loadProjectPhotos(projectId);
+      await loadProjects();
+      const input = document.getElementById('photo-input') as HTMLInputElement;
+      if (input) input.value = '';
     } catch (error) {
-      showMessage('error', '❌ Error uploading photo');
+      showMessage('error', '❌ Error uploading photos');
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -494,11 +501,12 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
 
             {/* Upload Form */}
             <div className="mb-8 p-4 bg-gray-900 rounded-lg border border-gray-700">
-              <h4 className="text-wave-gold font-bold mb-4">⬆️ Upload New Photo</h4>
+              <h4 className="text-wave-gold font-bold mb-4">⬆️ Upload Photos</h4>
               <div className="space-y-4">
                 <input
                   type="file"
                   accept="image/*"
+                  multiple
                   id="photo-input"
                   disabled={uploading}
                   onChange={(e) => handlePhotoUpload(e, managingPhotos)}
@@ -507,9 +515,24 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
                     file:rounded-lg file:border-0
                     file:text-sm file:font-bold
                     file:bg-wave-gold file:text-wave-black
-                    hover:file:bg-yellow-500 cursor-pointer"
+                    hover:file:bg-yellow-500 cursor-pointer disabled:cursor-not-allowed"
                 />
-                {uploading && <p className="text-gray-400 text-sm">⏳ Uploading...</p>}
+                {uploading && uploadProgress && (
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>⏳ Uploading...</span>
+                      <span>{uploadProgress.current}/{uploadProgress.total}</span>
+                    </div>
+                    <div className="w-full bg-gray-700 rounded-full h-2">
+                      <div
+                        className="bg-wave-gold h-2 rounded-full transition-all"
+                        style={{
+                          width: `${(uploadProgress.current / uploadProgress.total) * 100}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

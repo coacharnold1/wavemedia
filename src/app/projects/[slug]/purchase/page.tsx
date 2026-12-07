@@ -40,6 +40,7 @@ export default function ProjectPurchasePage() {
   const [error, setError] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const [customerEmail, setCustomerEmail] = useState('');
 
   useEffect(() => {
     // Check if photos were passed via session storage from the gallery page
@@ -146,6 +147,11 @@ export default function ProjectPurchasePage() {
       return;
     }
 
+    if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+      alert('Please enter a valid email address');
+      return;
+    }
+
     setLoading(true);
     try {
       const response = await fetch('/api/stripe/checkout', {
@@ -160,7 +166,7 @@ export default function ProjectPurchasePage() {
             quantity: item.quantity,
             price: item.price,
           })),
-          customerEmail: '',
+          customerEmail: customerEmail,
           projectSlug: slug,
         }),
       });
@@ -377,9 +383,21 @@ export default function ProjectPurchasePage() {
                   <div className="text-2xl font-bold text-wave-gold">Total: ${(cartTotal / 100).toFixed(2)}</div>
                 </div>
 
+                <div className="mb-6">
+                  <label className="block text-sm font-semibold mb-2">Email Address *</label>
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="your@email.com"
+                    className="w-full px-3 py-2 bg-wave-black border border-gray-600 rounded-lg text-white focus:border-wave-gold outline-none transition"
+                  />
+                  <p className="text-xs text-gray-400 mt-1">We'll send your download link here</p>
+                </div>
+
                 <button
                   onClick={handleCheckout}
-                  disabled={loading}
+                  disabled={loading || !customerEmail}
                   className="w-full bg-wave-gold text-wave-black px-6 py-3 rounded-lg font-bold hover:bg-yellow-500 disabled:bg-gray-600 disabled:cursor-not-allowed transition"
                 >
                   {loading ? 'Processing...' : 'Proceed to Checkout'}

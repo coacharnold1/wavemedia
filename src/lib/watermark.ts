@@ -21,25 +21,20 @@ export async function addWatermarkToImage(
 
     console.log('Processing image for watermark:', { width, height });
 
-    // Create a semi-transparent overlay using SVG rectangle
-    // This is simpler than text rendering and will help us debug if composite works
-    const svg = `
-      <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
-        <rect width="${width}" height="${height}" fill="black" opacity="0.15"/>
-        <text x="${width / 2}" y="${height / 2}" font-size="80" font-weight="bold" fill="white" fill-opacity="0.3" text-anchor="middle" dominant-baseline="middle" font-family="Arial" transform="rotate(-45 ${width / 2} ${height / 2})">WAVE Media - © 2026</text>
-      </svg>
-    `;
-
-    console.log('SVG watermark created');
-
-    // Convert SVG to PNG
-    const overlay = await sharp(Buffer.from(svg), {
-      density: 150,
+    // Create a solid semi-transparent overlay using raw pixel data
+    // Create a black PNG with transparency
+    const overlayPng = await sharp({
+      create: {
+        width: width,
+        height: height,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0.4 },
+      },
     })
       .png()
       .toBuffer();
 
-    console.log('Overlay PNG size:', overlay.length);
+    console.log('Overlay created, size:', overlayPng.length);
 
     // Apply overlay
     const result = await sharp(imageBuffer)
@@ -49,7 +44,7 @@ export async function addWatermarkToImage(
       })
       .composite([
         {
-          input: overlay,
+          input: overlayPng,
           blend: 'over',
         },
       ])

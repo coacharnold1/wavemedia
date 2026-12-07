@@ -367,6 +367,7 @@ export default function ProjectsTab({ adminPassword }: ProjectsTabProps) {
                   placeholder="Enter gallery password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  autoComplete="off"
                   className="w-full px-3 py-2 bg-wave-black border border-gray-600 rounded-lg text-white focus:border-wave-gold outline-none"
                 />
               </div>

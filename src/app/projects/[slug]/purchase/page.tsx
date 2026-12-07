@@ -198,6 +198,7 @@ export default function ProjectPurchasePage() {
                   placeholder="Enter password"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
+                  autoComplete="off"
                   className="w-full px-4 py-2 bg-wave-black border border-gray-600 rounded-lg text-white focus:border-wave-gold outline-none transition"
                   disabled={loading}
                 />

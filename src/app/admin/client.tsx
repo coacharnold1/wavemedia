@@ -392,6 +392,7 @@ export default function AdminClient() {
                 type="password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
+                autoComplete="off"
                 className="w-full px-4 py-2 bg-wave-dark text-white rounded-lg border border-wave-dark focus:border-wave-gold focus:outline-none"
                 placeholder="Enter admin password"
                 autoFocus

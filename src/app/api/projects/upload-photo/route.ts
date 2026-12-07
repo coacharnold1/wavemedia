@@ -109,12 +109,16 @@ export async function POST(request: NextRequest) {
         console.error('Watermark upload error:', watermarkUploadError);
         // Don't fail - we can still use original as fallback
       } else {
+        console.log('Getting public URL for path:', watermarkedPath);
         const { data: watermarkedPublicData } = supabase.storage
           .from('wavemedianj')
           .getPublicUrl(watermarkedPath);
-        watermarkedUrl = watermarkedPublicData.publicUrl;
-        console.log('Watermark uploaded successfully');
-        console.log('Watermarked public URL:', watermarkedUrl);
+        console.log('getPublicUrl returned:', watermarkedPublicData);
+        watermarkedUrl = watermarkedPublicData?.publicUrl || '';
+        console.log('Final watermarkedUrl:', watermarkedUrl);
+        if (!watermarkedUrl) {
+          console.error('ERROR: watermarkedUrl is empty!');
+        }
       }
     } catch (watermarkError) {
       console.error('Watermark processing error:', watermarkError);

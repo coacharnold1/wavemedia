@@ -48,20 +48,23 @@ export async function addWatermarkToImage(
 
     console.log('Overlay background created');
 
-    // Composite watermark text at the top
+    // Composite watermark text in the center
+    const textX = Math.max(0, (width - 1400) / 2);
+    const textY = Math.max(0, (height - 400) / 2);
+    
     const overlayWithText = await sharp(overlayBg)
       .composite([
         {
           input: watermarkBuffer,
-          top: 20,
-          left: Math.max(0, (width - 1200) / 2),
+          top: textY,
+          left: textX,
           blend: 'over',
         },
       ])
       .png()
       .toBuffer();
 
-    console.log('Watermark text composited');
+    console.log('Watermark text composited at center:', { textX, textY });
 
     // Apply the complete overlay to the original image
     const result = await sharp(imageBuffer)

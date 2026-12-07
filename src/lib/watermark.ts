@@ -11,7 +11,7 @@ export async function addWatermarkToImage(
   imageBuffer: Buffer,
   options: WatermarkOptions
 ): Promise<Buffer> {
-  const { text, opacity, quality } = options;
+  const { quality } = options;
 
   try {
     // Get image metadata
@@ -19,61 +19,29 @@ export async function addWatermarkToImage(
     const width = metadata.width || 1200;
     const height = metadata.height || 800;
 
-    console.log('Watermarking image:', { width, height, text });
+    console.log('Processing image for watermark:', { width, height });
 
-    // Create SVG watermark with improved rendering
-    const svgWidth = Math.max(width, 100);
-    const svgHeight = Math.max(height, 100);
-
-    // Escape text for SVG
-    const escapedText = text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
-
-    // Create SVG - use standard fonts without custom sizing
-    const fontSize = 60;
+    // Create a semi-transparent overlay using SVG rectangle
+    // This is simpler than text rendering and will help us debug if composite works
     const svg = `
-      <svg width="${svgWidth}" height="${svgHeight}" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
-            <feDropShadow dx="0" dy="0" stdDeviation="2" flood-opacity="0.5"/>
-          </filter>
-        </defs>
-        <g transform="translate(${svgWidth/2}, ${svgHeight/2}) rotate(-45)">
-          <text 
-            x="0" 
-            y="0" 
-            font-family="Arial, sans-serif" 
-            font-size="${fontSize}" 
-            font-weight="bold"
-            fill="white" 
-            opacity="${Math.min(opacity / 100, 0.8)}"
-            text-anchor="middle" 
-            dominant-baseline="middle"
-            filter="url(#shadow)"
-          >${escapedText}</text>
-        </g>
+      <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+        <rect width="${width}" height="${height}" fill="black" opacity="0.15"/>
+        <text x="${width / 2}" y="${height / 2}" font-size="80" font-weight="bold" fill="white" fill-opacity="0.3" text-anchor="middle" dominant-baseline="middle" font-family="Arial" transform="rotate(-45 ${width / 2} ${height / 2})">WAVE Media - © 2026</text>
       </svg>
     `;
 
-    console.log('Creating watermark overlay from SVG');
+    console.log('SVG watermark created');
 
-    // Render SVG to buffer
-    const svgBuffer = Buffer.from(svg);
-    
-    // Create PNG overlay from SVG
-    const watermarkPng = await sharp(svgBuffer, {
+    // Convert SVG to PNG
+    const overlay = await sharp(Buffer.from(svg), {
       density: 150,
     })
       .png()
       .toBuffer();
 
-    console.log('Watermark PNG created, compositing now');
+    console.log('Overlay PNG size:', overlay.length);
 
-    // Resize original and composite
+    // Apply overlay
     const result = await sharp(imageBuffer)
       .resize(width, height, {
         fit: 'inside',
@@ -81,19 +49,17 @@ export async function addWatermarkToImage(
       })
       .composite([
         {
-          input: watermarkPng,
+          input: overlay,
           blend: 'over',
         },
       ])
       .jpeg({ quality, progressive: true })
       .toBuffer();
 
-    console.log('Watermarked image complete');
+    console.log('Final result size:', result.length);
     return result;
   } catch (error) {
-    console.error('Watermark processing failed:', {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    console.error('Watermark error:', error instanceof Error ? error.message : String(error));
     return imageBuffer;
   }
 }
@@ -102,7 +68,7 @@ export function getWatermarkOptions(): WatermarkOptions {
   return {
     text: process.env.WATERMARK_TEXT || 'WAVE Media - © 2026',
     opacity: parseInt(process.env.WATERMARK_OPACITY || '50'),
-    fontSize: parseInt(process.env.WATERMARK_FONT_SIZE || '60'),
+    fontSize: parseInt(process.env.WATERMARK_FONT_SIZE || '80'),
     quality: parseInt(process.env.WATERMARKED_QUALITY || '65'),
   };
 }

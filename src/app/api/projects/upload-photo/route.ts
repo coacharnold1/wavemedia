@@ -114,6 +114,7 @@ export async function POST(request: NextRequest) {
           .getPublicUrl(watermarkedPath);
         watermarkedUrl = watermarkedPublicData.publicUrl;
         console.log('Watermark uploaded successfully');
+        console.log('Watermarked public URL:', watermarkedUrl);
       }
     } catch (watermarkError) {
       console.error('Watermark processing error:', watermarkError);

@@ -83,10 +83,21 @@ export async function POST(request: NextRequest) {
     let watermarkedPath = '';
     
     try {
+      console.log('Starting watermark process...');
       const watermarkOptions = getWatermarkOptions();
+      console.log('Watermark options:', watermarkOptions);
+      
       const watermarkedBuffer = await addWatermarkToImage(buffer, watermarkOptions);
+      console.log('Watermarked buffer created, size:', watermarkedBuffer.length, 'bytes');
+      console.log('Original buffer size:', buffer.length, 'bytes');
+      
+      if (watermarkedBuffer.length === buffer.length) {
+        console.warn('WARNING: Watermarked buffer same size as original - watermark may have failed silently');
+      }
 
       watermarkedPath = `watermarked/${projectId}/${fileName}`;
+      console.log('Uploading to path:', watermarkedPath);
+      
       const { error: watermarkUploadError } = await supabase.storage
         .from('wavemedianj')
         .upload(watermarkedPath, watermarkedBuffer, {
@@ -102,6 +113,7 @@ export async function POST(request: NextRequest) {
           .from('wavemedianj')
           .getPublicUrl(watermarkedPath);
         watermarkedUrl = watermarkedPublicData.publicUrl;
+        console.log('Watermark uploaded successfully');
       }
     } catch (watermarkError) {
       console.error('Watermark processing error:', watermarkError);

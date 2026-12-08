@@ -65,8 +65,9 @@ export async function POST(request: NextRequest) {
     });
 
     console.log("Stripe session created:", session.id);
+    console.log("Stripe checkout URL:", session.url);
 
-    return NextResponse.json({ sessionId: session.id });
+    return NextResponse.json({ sessionId: session.id, checkoutUrl: session.url });
   } catch (error) {
     console.error("Checkout error:", error);
     const errorMessage = error instanceof Error ? error.message : String(error);

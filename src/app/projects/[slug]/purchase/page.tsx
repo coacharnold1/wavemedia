@@ -173,8 +173,8 @@ export default function ProjectPurchasePage() {
 
       const data = await response.json();
 
-      if (data.sessionId) {
-        window.location.href = `https://checkout.stripe.com/pay/${data.sessionId}`;
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
       } else {
         alert('Error: ' + (data.error || 'Failed to create checkout session'));
       }

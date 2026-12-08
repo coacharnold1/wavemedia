@@ -7,6 +7,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { photographyCategories, cinematographyCategories } from '@/lib/portfolio';
 import ProjectsTab from './projects-tab';
+import PurchasesTab from './purchases-tab';
 
 type PortfolioType = 'video' | 'photo';
 
@@ -27,7 +28,7 @@ export default function AdminClient() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [adminPassword, setAdminPassword] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
-  const [activeTab, setActiveTab] = useState<'portfolio' | 'projects'>('portfolio');
+  const [activeTab, setActiveTab] = useState<'portfolio' | 'projects' | 'purchases'>('portfolio');
   const [items, setItems] = useState<PortfolioItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -479,10 +480,25 @@ export default function AdminClient() {
           >
             🎁 Client Projects
           </button>
+          <button
+            onClick={() => {
+              setActiveTab('purchases');
+              setMessage(null);
+            }}
+            className={`px-6 py-3 font-bold border-b-2 transition ${
+              activeTab === 'purchases'
+                ? 'border-wave-gold text-wave-gold'
+                : 'border-transparent text-gray-400 hover:text-wave-gold'
+            }`}
+          >
+            💳 Purchases
+          </button>
         </div>
 
         {/* Tab Content */}
-        {activeTab === 'projects' ? (
+        {activeTab === 'purchases' ? (
+          <PurchasesTab adminPassword={adminPassword} />
+        ) : activeTab === 'projects' ? (
           <ProjectsTab adminPassword={adminPassword} />
         ) : (
           <div>
